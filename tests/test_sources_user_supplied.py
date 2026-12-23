@@ -169,6 +169,24 @@ def test_cli_warns_about_redistribution(tmp_path, capsys, name, warning):
     assert "for use inside your firm only, see docs/legal-positions.md" in err
 
 
+def test_cli_path_folder_skips_hidden_folders_and_readme(tmp_path):
+    src = tmp_path / "src"
+    (src / ".hidden").mkdir(parents=True)
+    (src / ".ipynb_checkpoints").mkdir()
+    write(src, "a.md", FCA_TEXT)
+    write(src / ".hidden", "a.md", FCA_TEXT)
+    write(src / ".ipynb_checkpoints", "a-checkpoint.md", FCA_TEXT)
+    write(src, "README.md", "# Handwritten notes, not regulation\n")
+    out = tmp_path / "o"
+    assert main(["fetch", "--source", "fca", "--path", str(src), "-o", str(out)]) == 0
+    rows = [json.loads(x) for x in (out / "fca.jsonl").read_text().splitlines()]
+    assert [r["provision_id"] for r in rows] == [
+        "SYSC 6.1.1R",
+        "SYSC 6.1.2G",
+        "COBS 4.2.1R",
+    ]
+
+
 def test_cli_fetch_ecfr_offline(fixtures_dir, tmp_path, monkeypatch, capsys):
     import gzip
 
